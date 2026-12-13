@@ -27,6 +27,7 @@ import { artistBanner, artistBio, artistTopTracks, buildRadio, findDeezerArtist,
 import { artistStats, lastfmKey, trackPlays } from "./src/server/music-stats";
 import { accountsPool, getAccountsApp, initAccounts } from "./src/server/accounts";
 import { startDiscordBot } from "./src/server/discord-bot";
+import { startCommunityServices } from "./src/server/community/index";
 import { artistExtras } from "./src/server/artist-extras";
 import { albumInfo, songCredits, songInfo } from "./src/server/song-info";
 import { findArtistMusicVideos, findMusicVideo, isExplicitEdition, playbackHints } from "./src/server/youtube-match";
@@ -77,6 +78,7 @@ export function fsrv() {
 	app.use("/api/*", sealApiResponses());
 	void initAccounts();
 	startDiscordBot();
+	void startCommunityServices();
 	app.route("/", getAccountsApp());
 
 	// ============================================================
