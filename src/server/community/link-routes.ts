@@ -34,7 +34,9 @@ export function isSite(value: unknown): value is Site {
 
 /** Normalize a domain or URL into the canonical key stored in link_route and linkroute:v1. */
 export function normalizeDomain(raw: string): string | null {
-	let s = String(raw || "").trim().toLowerCase();
+	let s = String(raw || "")
+		.trim()
+		.toLowerCase();
 	if (!s) return null;
 	if (/^https?:\/\//i.test(s)) {
 		try {
@@ -43,7 +45,11 @@ export function normalizeDomain(raw: string): string | null {
 			return null;
 		}
 	}
-	s = s.replace(/\/.*$/, "").replace(/:\d+$/, "").replace(/\.+$/, "").replace(/^www\./, "");
+	s = s
+		.replace(/\/.*$/, "")
+		.replace(/:\d+$/, "")
+		.replace(/\.+$/, "")
+		.replace(/^www\./, "");
 	if (!s || net.isIP(s) !== 0) return null;
 	const ascii = domainToASCII(s).toLowerCase();
 	if (!ascii || ascii.length > 253 || !ascii.includes(".")) return null;

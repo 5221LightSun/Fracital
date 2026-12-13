@@ -33,32 +33,8 @@ import {
 } from "discord.js";
 import type { Brand, CommunityConfig } from "./config.ts";
 import { SIGNATURE_HEADER, verifyHookBody } from "./holt-hook.ts";
-import {
-	addPoolLinks,
-	creditLinks,
-	dispenseLink,
-	listPoolLinks,
-	linksThisMonth,
-	MAX_CREDIT,
-	monthWindow,
-	normalizeDispenserUrl,
-	quotaThisMonth,
-	REPORTS_TO_RETIRE,
-	reportLink,
-	retirePoolLinks,
-} from "./link-dispenser.ts";
-import {
-	DEFAULT_SITE,
-	isSite,
-	listLinkRoutes,
-	normalizeDomain,
-	removeLinkRoute,
-	SITES,
-	SITE_NAMES,
-	upsertLinkRoute,
-	type LinkRouteSyncHandle,
-	type Site,
-} from "./link-routes.ts";
+import { addPoolLinks, creditLinks, dispenseLink, listPoolLinks, linksThisMonth, MAX_CREDIT, monthWindow, normalizeDispenserUrl, quotaThisMonth, REPORTS_TO_RETIRE, reportLink, retirePoolLinks } from "./link-dispenser.ts";
+import { DEFAULT_SITE, isSite, listLinkRoutes, normalizeDomain, removeLinkRoute, SITES, SITE_NAMES, upsertLinkRoute, type LinkRouteSyncHandle, type Site } from "./link-routes.ts";
 import type { RoutedDomains } from "./link-routes.ts";
 
 const MAX_BODY = 1024 * 1024;
@@ -96,19 +72,9 @@ function dispenserPanel(brand: Brand) {
 		.setColor(brand.color)
 		.setTitle(`${brand.name} Link Dispenser`)
 		.setDescription(
-			[
-				`Press **Get a link** for a fresh ${brand.name} link only you can see. You never get the same link twice.`,
-				"",
-				"**Links per month**",
-				brand.home ? `Free: **${brand.linksPerMonth}**` : `Every verified member: **${brand.linksPerMonth}**`,
-				"",
-				"Links reset on the 1st of each month (UTC).",
-			].join("\n"),
+			[`Press **Get a link** for a fresh ${brand.name} link only you can see. You never get the same link twice.`, "", "**Links per month**", brand.home ? `Free: **${brand.linksPerMonth}**` : `Every verified member: **${brand.linksPerMonth}**`, "", "Links reset on the 1st of each month (UTC)."].join("\n"),
 		);
-	const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-		new ButtonBuilder().setCustomId("links:get").setStyle(ButtonStyle.Primary).setLabel("Get a link"),
-		new ButtonBuilder().setCustomId("links:mine").setStyle(ButtonStyle.Secondary).setLabel("My links"),
-	);
+	const row = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId("links:get").setStyle(ButtonStyle.Primary).setLabel("Get a link"), new ButtonBuilder().setCustomId("links:mine").setStyle(ButtonStyle.Secondary).setLabel("My links"));
 	return { embeds: [embed], components: [row] };
 }
 
@@ -167,14 +133,25 @@ function buildCommands() {
 				.setName("add")
 				.setDescription("Register a domain to route to a site.")
 				.addStringOption(o => o.setName("domain").setDescription("Domain name").setRequired(true))
-				.addStringOption(o => o.setName("site").setDescription("Target site").addChoices(...siteChoices)),
+				.addStringOption(o =>
+					o
+						.setName("site")
+						.setDescription("Target site")
+						.addChoices(...siteChoices),
+				),
 		)
 		.addSubcommand(s =>
 			s
 				.setName("set")
 				.setDescription("Change a registered domain's target site.")
 				.addStringOption(o => o.setName("domain").setDescription("Domain name").setRequired(true))
-				.addStringOption(o => o.setName("site").setDescription("Target site").addChoices(...siteChoices).setRequired(true)),
+				.addStringOption(o =>
+					o
+						.setName("site")
+						.setDescription("Target site")
+						.addChoices(...siteChoices)
+						.setRequired(true),
+				),
 		)
 		.addSubcommand(s =>
 			s
@@ -186,7 +163,12 @@ function buildCommands() {
 			s
 				.setName("list")
 				.setDescription("List registered domains.")
-				.addStringOption(o => o.setName("site").setDescription("Filter by site").addChoices(...siteChoices)),
+				.addStringOption(o =>
+					o
+						.setName("site")
+						.setDescription("Filter by site")
+						.addChoices(...siteChoices),
+				),
 		)
 		.addSubcommand(s => s.setName("sync").setDescription("Force a full Postgres -> Redis linkroute:v1 sync now."));
 
@@ -228,11 +210,7 @@ export interface CommunityBotHandle {
 	stop(): void;
 }
 
-export async function startCommunityBot(
-	cfg: CommunityConfig,
-	routeSync: LinkRouteSyncHandle | null,
-	routedDomains: RoutedDomains | null,
-): Promise<CommunityBotHandle | null> {
+export async function startCommunityBot(cfg: CommunityConfig, routeSync: LinkRouteSyncHandle | null, routedDomains: RoutedDomains | null): Promise<CommunityBotHandle | null> {
 	if (!cfg.botToken || !cfg.holtHookSecret || cfg.brands.length === 0) {
 		console.log("[community-bot] botToken, holtHookSecret, or brands unset; skipping Discord bot hook server");
 		return null;
@@ -280,22 +258,15 @@ export async function startCommunityBot(
 				.setColor(brand.color)
 				.setTitle("Your link")
 				.setDescription(
-					[
-						`**${result.url}**`,
-						"",
-						`Open it, then press **Ctrl+E** (**⌘+E** on a Mac) to get into ${brand.name}. It remembers you after that.`,
-						"This link was picked for you and won't be handed to you again. Keep it to yourself so it lasts longer. Blocked where you are? Press **Report blocked**.",
-					].join("\n"),
+					[`**${result.url}**`, "", `Open it, then press **Ctrl+E** (**⌘+E** on a Mac) to get into ${brand.name}. It remembers you after that.`, "This link was picked for you and won't be handed to you again. Keep it to yourself so it lasts longer. Blocked where you are? Press **Report blocked**."].join(
+						"\n",
+					),
 				)
 				.addFields({
 					name: "This month",
-					value: result.unlimited
-						? `Unlimited access (${result.used} drawn this month).`
-						: `${result.left} of ${result.limit} links left. Resets ${resetStamp()}.`,
+					value: result.unlimited ? `Unlimited access (${result.used} drawn this month).` : `${result.left} of ${result.limit} links left. Resets ${resetStamp()}.`,
 				});
-			const report = new ActionRowBuilder<ButtonBuilder>().addComponents(
-				new ButtonBuilder().setCustomId(`links:report:${result.linkId}`).setStyle(ButtonStyle.Danger).setLabel("Report blocked"),
-			);
+			const report = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(`links:report:${result.linkId}`).setStyle(ButtonStyle.Danger).setLabel("Report blocked"));
 			return interaction.editReply({ embeds: [embed], components: [report] });
 		}
 
@@ -306,10 +277,7 @@ export async function startCommunityBot(
 			});
 		}
 
-		const embed = new EmbedBuilder()
-			.setColor(GOLD)
-			.setTitle(`You've used all ${result.limit} of your ${brand.name} links this month`)
-			.setDescription(`New links unlock ${resetStamp()}.`);
+		const embed = new EmbedBuilder().setColor(GOLD).setTitle(`You've used all ${result.limit} of your ${brand.name} links this month`).setDescription(`New links unlock ${resetStamp()}.`);
 		return interaction.editReply({ embeds: [embed] });
 	};
 
@@ -321,9 +289,7 @@ export async function startCommunityBot(
 		const unlimited = hasUnlimitedLinks(brand, memberRoleIds(interaction));
 		const identity = { discordId: interaction.user.id, userId: null, plan: "free" as const };
 		const [links, quota] = await Promise.all([linksThisMonth(brand, identity), quotaThisMonth(brand, identity)]);
-		const list = links.length
-			? links.map(l => `• ${l.retired ? `~~${l.url}~~ (retired)` : `${l.url}${l.reported ? " (you reported it)" : ""}`}`).join("\n")
-			: `You haven't drawn any ${brand.name} links this month.`;
+		const list = links.length ? links.map(l => `• ${l.retired ? `~~${l.url}~~ (retired)` : `${l.url}${l.reported ? " (you reported it)" : ""}`}`).join("\n") : `You haven't drawn any ${brand.name} links this month.`;
 		const embed = new EmbedBuilder()
 			.setColor(brand.color)
 			.setTitle(`Your ${brand.name} links this month`)
@@ -357,9 +323,7 @@ export async function startCommunityBot(
 		if (result.kind === "already-retired") return interaction.editReply({ content: `${result.url} has already been retired. Thanks anyway.` });
 		if (result.kind === "already-reported") return interaction.editReply({ content: `You already reported ${result.url}. Thanks!` });
 		return interaction.editReply({
-			content: result.retiredNow
-				? `Thanks. ${result.url} has been pulled from the dispenser.`
-				: `Thanks. ${result.url} is reported as blocked. It's pulled automatically once ${REPORTS_TO_RETIRE} people report it.`,
+			content: result.retiredNow ? `Thanks. ${result.url} has been pulled from the dispenser.` : `Thanks. ${result.url} is reported as blocked. It's pulled automatically once ${REPORTS_TO_RETIRE} people report it.`,
 		});
 	};
 
@@ -367,9 +331,7 @@ export async function startCommunityBot(
 		const brand = brandForGuild(interaction.guildId);
 		if (!brand) return interaction.reply({ content: NOT_HERE, flags: [MessageFlags.Ephemeral] });
 		const unlimited = hasUnlimitedLinks(brand, memberRoleIds(interaction));
-		const desc = unlimited
-			? `**${brand.name}: Unlimited link access.**\n\nKeep your links to yourself so they last.`
-			: `**${brand.name}: ${brand.linksPerMonth} link${brand.linksPerMonth === 1 ? "" : "s"} every month.**\n\nAllowances refill ${resetStamp()}. Keep your links to yourself so they last.`;
+		const desc = unlimited ? `**${brand.name}: Unlimited link access.**\n\nKeep your links to yourself so they last.` : `**${brand.name}: ${brand.linksPerMonth} link${brand.linksPerMonth === 1 ? "" : "s"} every month.**\n\nAllowances refill ${resetStamp()}. Keep your links to yourself so they last.`;
 		const embed = new EmbedBuilder().setColor(brand.color).setTitle(`${brand.name} links`).setDescription(desc);
 		return interaction.reply({ embeds: [embed], flags: [MessageFlags.Ephemeral] });
 	};
@@ -389,7 +351,14 @@ export async function startCommunityBot(
 		await interaction.deferReply({ flags: [MessageFlags.Ephemeral] });
 		if (sub === "add" || sub === "remove") {
 			const raw = interaction.options.getString("urls", true);
-			const urls = [...new Set(raw.split(/[\s,]+/).map(normalizeDispenserUrl).filter((u): u is string => Boolean(u)))];
+			const urls = [
+				...new Set(
+					raw
+						.split(/[\s,]+/)
+						.map(normalizeDispenserUrl)
+						.filter((u): u is string => Boolean(u)),
+				),
+			];
 			if (!urls.length) return interaction.editReply({ content: "No valid URLs found." });
 			if (sub === "add") {
 				const r = await addPoolLinks(brand, urls, interaction.user.id);

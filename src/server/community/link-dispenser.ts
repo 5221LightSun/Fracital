@@ -61,10 +61,7 @@ async function lockIdentity(client: PoolClient, brand: Brand, identity: LinkIden
 	await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`link-dispenser:${brand.key}:${who}`]);
 }
 
-export type DispenseResult =
-	| { kind: "granted"; linkId: number; url: string; limit: number; used: number; left: number; unlimited: boolean }
-	| { kind: "exhausted"; limit: number; used: number; left: 0; unlimited: false }
-	| { kind: "empty"; limit: number; used: number; left: number; unlimited: boolean };
+export type DispenseResult = { kind: "granted"; linkId: number; url: string; limit: number; used: number; left: number; unlimited: boolean } | { kind: "exhausted"; limit: number; used: number; left: 0; unlimited: false } | { kind: "empty"; limit: number; used: number; left: number; unlimited: boolean };
 
 export async function dispenseLink(brand: Brand, identity: LinkIdentity, now: Date = new Date(), options: { unlimited?: boolean } = {}): Promise<DispenseResult> {
 	const unlimited = Boolean(options.unlimited);
@@ -90,13 +87,7 @@ export async function dispenseLink(brand: Brand, identity: LinkIdentity, now: Da
 			await client.query("ROLLBACK");
 			return { kind: "empty", ...quota, unlimited };
 		}
-		await client.query("INSERT INTO link_dispenser_grant (link_id, brand, discord_id, user_id, plan) VALUES ($1, $2, $3, $4, $5)", [
-			link.id,
-			brand.key,
-			identity.discordId,
-			identity.userId,
-			identity.plan,
-		]);
+		await client.query("INSERT INTO link_dispenser_grant (link_id, brand, discord_id, user_id, plan) VALUES ($1, $2, $3, $4, $5)", [link.id, brand.key, identity.discordId, identity.userId, identity.plan]);
 		await client.query("COMMIT");
 		return {
 			kind: "granted",
@@ -127,14 +118,7 @@ export async function linksThisMonth(brand: Brand, identity: LinkIdentity, now: 
 	return rows.map(r => ({ linkId: r.link_id, url: r.url, retired: r.retired, reported: r.reported }));
 }
 
-export async function creditLinks(
-	brand: Brand,
-	identity: LinkIdentity,
-	amount: number | "reset",
-	grantedBy: string,
-	reason: string | null,
-	now: Date = new Date(),
-): Promise<{ credited: number; quota: Quota }> {
+export async function creditLinks(brand: Brand, identity: LinkIdentity, amount: number | "reset", grantedBy: string, reason: string | null, now: Date = new Date()): Promise<{ credited: number; quota: Quota }> {
 	if (amount !== "reset" && (!Number.isSafeInteger(amount) || amount < 1 || amount > MAX_CREDIT)) {
 		throw new RangeError(`credit must be 1 to ${MAX_CREDIT}`);
 	}
@@ -161,16 +145,7 @@ export async function creditLinks(
 	}
 }
 
-export async function reportLink(
-	brand: Brand,
-	identity: LinkIdentity,
-	linkId: number,
-): Promise<
-	| { kind: "not-drawn" }
-	| { kind: "already-retired"; url: string }
-	| { kind: "already-reported"; url: string }
-	| { kind: "reported"; url: string; reports: number; retiredNow: boolean }
-> {
+export async function reportLink(brand: Brand, identity: LinkIdentity, linkId: number): Promise<{ kind: "not-drawn" } | { kind: "already-retired"; url: string } | { kind: "already-reported"; url: string } | { kind: "reported"; url: string; reports: number; retiredNow: boolean }> {
 	const { rows } = await communityQuery<{ url: string; retired: boolean; reported: boolean }>(
 		`SELECT l.url, (l.retired_at IS NOT NULL) AS retired,
 		        EXISTS (SELECT 1 FROM link_dispenser_report p WHERE p.link_id = l.id AND (p.discord_id = $2 OR p.user_id = $3::int)) AS reported
@@ -185,14 +160,9 @@ export async function reportLink(
 	if (row.reported) return { kind: "already-reported", url: row.url };
 
 	await communityQuery("INSERT INTO link_dispenser_report (link_id, discord_id, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [linkId, identity.discordId, identity.userId]);
-	const { rows: countRows } = await communityQuery<{ reports: string }>(
-		"SELECT COUNT(DISTINCT COALESCE(user_id::text, discord_id)) AS reports FROM link_dispenser_report WHERE link_id = $1 AND reported_at > NOW() - INTERVAL '30 days'",
-		[linkId],
-	);
+	const { rows: countRows } = await communityQuery<{ reports: string }>("SELECT COUNT(DISTINCT COALESCE(user_id::text, discord_id)) AS reports FROM link_dispenser_report WHERE link_id = $1 AND reported_at > NOW() - INTERVAL '30 days'", [linkId]);
 	const reports = Number(countRows[0]?.reports || 0);
-	const retiredNow =
-		reports >= REPORTS_TO_RETIRE &&
-		((await communityQuery("UPDATE link_dispenser_link SET retired_at = NOW() WHERE id = $1 AND retired_at IS NULL", [linkId])).rowCount ?? 0) > 0;
+	const retiredNow = reports >= REPORTS_TO_RETIRE && ((await communityQuery("UPDATE link_dispenser_link SET retired_at = NOW() WHERE id = $1 AND retired_at IS NULL", [linkId])).rowCount ?? 0) > 0;
 	return { kind: "reported", url: row.url, reports, retiredNow };
 }
 
