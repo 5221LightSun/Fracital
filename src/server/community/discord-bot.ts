@@ -465,33 +465,40 @@ export async function startCommunityBot(cfg: CommunityConfig, routeSync: LinkRou
 		}
 	});
 
+	const described = {
+		guild: [] as ReturnType<SlashCommandBuilder["toJSON"]>[],
+		global: commands.map(c => c.toJSON()),
+		components: ["links"],
+	};
+
 	const server = http.createServer(async (req, res) => {
+		const url = new URL(req.url || "/", "http://127.0.0.1");
+		if (url.pathname === "/health") return sendJson(res, 200, { ok: true, service: "fracital-community" });
 		if (req.method !== "POST") return sendJson(res, 405, { error: "method not allowed" });
 		const body = await readBody(req);
 		if (body === null) return sendJson(res, 413, { error: "body too large" });
 		if (!verifyHookBody(cfg.holtHookSecret, body, req.headers[SIGNATURE_HEADER])) {
-			return sendJson(res, 401, { error: "invalid signature" });
+			return sendJson(res, 403, { error: "bad signature" });
 		}
-		const url = new URL(req.url || "/", "http://127.0.0.1");
 		if (url.pathname === "/holt-hook/commands") {
-			return sendJson(res, 200, {
-				commands: commands.map(c => ({ data: c.toJSON(), global: true })),
-				componentPrefixes: ["links:"],
-			});
+			return sendJson(res, 200, described);
 		}
 		if (url.pathname === "/holt-hook/interaction") {
 			try {
-				const payload = JSON.parse(body);
+				const payload = JSON.parse(body || "{}") as { interaction?: Record<string, unknown> };
+				const interaction = payload.interaction;
+				if (!interaction || typeof interaction.id !== "string") return sendJson(res, 400, { error: "bad interaction" });
+				sendJson(res, 202, { ok: true });
 				const actions = (client as unknown as { actions: { InteractionCreate: { handle(d: unknown): void } } }).actions;
-				actions.InteractionCreate.handle(payload);
-				return sendJson(res, 200, { ok: true });
+				actions.InteractionCreate.handle(interaction);
+				return;
 			} catch (err) {
 				console.error("[community-bot] bad interaction payload:", err instanceof Error ? err.message : err);
 				return sendJson(res, 400, { error: "bad payload" });
 			}
 		}
 		if (url.pathname === "/holt-hook/event") {
-			return sendJson(res, 200, { ok: true });
+			return sendJson(res, 202, { ok: true });
 		}
 		return sendJson(res, 404, { error: "not found" });
 	});
