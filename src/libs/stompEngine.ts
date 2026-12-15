@@ -274,7 +274,10 @@ export const bootStomp = (): Promise<StompController> => {
 					// in its own worker, off this thread, which is what lets a proxied
 					// page's synchronous XHR complete.
 					transport: {
-						module: HOLYWISP_TRANSPORT_MODULE,
+						// Keep Epoxy active until holywisp/wisp-client openPipeCarrier fixes
+						// the early-packet drop race with CarrierTransport/ShardedTransport;
+						// HOLYWISP_TRANSPORT_MODULE stays vendored for immediate cutover.
+						module: TRANSPORT_MODULE,
 						options: [{ wisp: wispURL }],
 						http3: { module: H3_MODULE },
 						// Wisp over the relay's WebTransport session (QUIC, UDP) to
