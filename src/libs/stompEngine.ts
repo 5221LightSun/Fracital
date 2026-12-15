@@ -86,7 +86,9 @@ export const DIRECT_MODULE = `${STOMP_DIRECTORY}${stamped("dr.mjs")}`;
 export const CORE_WASM_URL = `${STOMP_DIRECTORY}${STOMP_ASSETS.core}`;
 /** The vendored transport worker script (`tw.<stamp>.js`) for off-main-thread Epoxy + 0xE5. */
 export const TRANSPORT_WORKER_URL = `${STOMP_DIRECTORY}${STOMP_ASSETS.transportWorker}`;
-/** The epoxy transport module (Fracital build), imported by stomp's transport worker, never by a page. */
+/** Built-in holyWisp transport (@sysce/stomp/holywisp) with lazy pure-Rust WASM E2E TLS 1.3/1.2 + WebTransport->WS fallback. */
+export const HOLYWISP_TRANSPORT_MODULE = `${STOMP_DIRECTORY}${stamped("hw.mjs")}`;
+/** The epoxy transport module (Fracital build), kept vendored for legacy/fallback use. */
 export const TRANSPORT_MODULE = `${STOMP_DIRECTORY}${stamped("link.mjs")}`;
 /** stomp-h3 (HTTP/3 over the relay's UDP streams), loaded by the transport worker once an origin offers h3; copied by vite under a neutral name. */
 export const H3_MODULE = `${STOMP_DIRECTORY}${stamped("q3.mjs")}`;
@@ -272,17 +274,12 @@ export const bootStomp = (): Promise<StompController> => {
 					// in its own worker, off this thread, which is what lets a proxied
 					// page's synchronous XHR complete.
 					transport: {
-						module: TRANSPORT_MODULE,
+						module: HOLYWISP_TRANSPORT_MODULE,
 						options: [{ wisp: wispURL }],
 						http3: { module: H3_MODULE },
 						// Wisp over the relay's WebTransport session (QUIC, UDP) to
 						// https://<host>/pipe/<key>/, the same host and gated path as the
-						// WebSocket, and the WebSocket otherwise. A relay the engine has not
-						// met is used over the WebSocket while a session is tried beside it;
-						// what worked is remembered in stomp-wisp-carrier for the next start.
-						// It was off while holyWisp's session was slow (fixed with BBR) and a
-						// first visit to GitHub over it stalled (holyWisp's PMTU handling,
-						// fixed). `false` builds no carrier and always takes the WebSocket.
+						// WebSocket, and automatic WebSocket fallback on Safari/iOS/WebViews.
 						webTransport: true,
 					},
 					directory: STOMP_DIRECTORY,
