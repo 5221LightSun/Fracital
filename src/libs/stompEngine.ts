@@ -274,16 +274,13 @@ export const bootStomp = (): Promise<StompController> => {
 					// in its own worker, off this thread, which is what lets a proxied
 					// page's synchronous XHR complete.
 					transport: {
-						// Keep Epoxy active until holywisp/wisp-client openPipeCarrier fixes
-						// the early-packet drop race with CarrierTransport/ShardedTransport;
-						// HOLYWISP_TRANSPORT_MODULE stays vendored for immediate cutover.
-						module: TRANSPORT_MODULE,
-						options: [{ wisp: wispURL }],
+						module: HOLYWISP_TRANSPORT_MODULE,
+						// Pass webTransport inside HolyWispTransport's own options so it uses
+						// its built-in WebTransport -> WebSocket fallback directly (powerMouse's
+						// outer CarrierTransport WispPipe wrapper currently hangs with HolyWispTransport).
+						options: [{ wisp: wispURL, webTransport: true }],
 						http3: { module: H3_MODULE },
-						// Wisp over the relay's WebTransport session (QUIC, UDP) to
-						// https://<host>/pipe/<key>/, the same host and gated path as the
-						// WebSocket, and automatic WebSocket fallback on Safari/iOS/WebViews.
-						webTransport: true,
+						webTransport: false,
 					},
 					directory: STOMP_DIRECTORY,
 					assets: STOMP_ASSETS,

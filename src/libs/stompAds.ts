@@ -17,7 +17,7 @@ import { wispURL } from "../types";
 import { extractAdDestination } from "./adSwapMatch";
 import { cryptoFetch } from "./api-crypto-fetch";
 import { IS_FIREFOX, IS_LOW_SPEC } from "./device";
-import { CONTROLLER_MODULE, CORE_WASM_URL, DIRECT_MODULE, H3_MODULE, hostOf, TRANSPORT_MODULE, TRANSPORT_WORKER_URL, useStompStore } from "./stompEngine";
+import { CONTROLLER_MODULE, CORE_WASM_URL, DIRECT_MODULE, H3_MODULE, HOLYWISP_TRANSPORT_MODULE, hostOf, TRANSPORT_WORKER_URL, useStompStore } from "./stompEngine";
 
 declare const __STOMP_NAMES__: HelperNames;
 
@@ -590,10 +590,10 @@ export function bootDirectAds(): Promise<DirectLoader> {
 			const transport = await createDirectTransport({
 				worker: TRANSPORT_WORKER_URL,
 				transport: {
-					module: TRANSPORT_MODULE,
-					options: [{ wisp: wispURL }],
+					module: HOLYWISP_TRANSPORT_MODULE,
+					options: [{ wisp: wispURL, webTransport: true }],
 					http3: { module: H3_MODULE },
-					webTransport: true,
+					webTransport: false,
 					transparentDomains: AD_TRANSPARENT_DOMAINS,
 				},
 			});
