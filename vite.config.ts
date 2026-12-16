@@ -349,6 +349,38 @@ export default defineConfig({
 								return text.split("__STOMP_ERROR_NAME__").join(stompNames.error);
 							},
 						},
+						// Built-in holyWisp transport (@sysce/stomp/holywisp) with lazy pure-Rust
+						// WASM E2E TLS 1.3/1.2 (non-SIMD baseline + SIMD128, zero SAB/COOP/COEP)
+						// and 0xE5 transparent HTTP/S fast-path.
+						{
+							src: `${stompPath}/holywisp.mjs`.replace(/\\/g, "/"),
+							dest: STOMP_DIR,
+							rename: { stripBase: true, name: stamped("hw.mjs") },
+							overwrite: true,
+							transform: (content: string | Buffer) => {
+								let text = stripSourceMap(content);
+								if (!text.includes("holywisp_tls.wasm")) throw new Error("stomp holywisp.mjs no longer names holywisp_tls.wasm (stomp build changed shape)");
+								text = text.split('"./holywisp_tls.wasm"').join(JSON.stringify(`./${stamped("hw.wasm")}`));
+								text = text.split('"holywisp_tls.wasm"').join(JSON.stringify(stamped("hw.wasm")));
+								if (text.includes("holywisp_tls.simd.wasm")) {
+									text = text.split('"./holywisp_tls.simd.wasm"').join(JSON.stringify(`./${stamped("hw-s.wasm")}`));
+									text = text.split('"holywisp_tls.simd.wasm"').join(JSON.stringify(stamped("hw-s.wasm")));
+								}
+								return text;
+							},
+						},
+						{
+							src: `${stompPath}/holywisp_tls.wasm`.replace(/\\/g, "/"),
+							dest: STOMP_DIR,
+							rename: { stripBase: true, name: stamped("hw.wasm") },
+							overwrite: true,
+						},
+						{
+							src: `${stompPath}/holywisp_tls.simd.wasm`.replace(/\\/g, "/"),
+							dest: STOMP_DIR,
+							rename: { stripBase: true, name: stamped("hw-s.wasm") },
+							overwrite: true,
+						},
 						// The transport module stomp's transport worker imports: epoxy over
 						// the relay, the Fracital build. It loads its wasm next to itself
 						// (new URL("epoxy.wasm", import.meta.url)), so that name is

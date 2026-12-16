@@ -5,7 +5,6 @@
 	"license": "MIT",
 	"files": [
 		"grid.svg",
-		"index.svg",
 		"README.md"
 	],
 	"keywords": [
